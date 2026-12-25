@@ -1,0 +1,15 @@
+{
+  "source_id": 412675610446139520,
+  "l_deg": 128.58014347645081,
+  "b_deg": -5.923523036060573,
+  "ecl_lon_deg": 46.23615530504049,
+  "ecl_lat_deg": 42.76692650568795,
+  "nu_eff_used_in_astrometry": 1.4797759056091309,
+  "pseudocolour": null,
+  "astrometric_params_solved": 31,
+  "phot_g_mean_mag": 12.046679496765137,
+  "bp_rp": 1.1600379943847656,
+  "parallax": 0.2843403945030701,
+  "parallax_error": 0.018282929435372353,
+  "ruwe": 1.4896247386932373
+}
