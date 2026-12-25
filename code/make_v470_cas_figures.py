@@ -20,7 +20,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+SUB_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[4] if len(Path(__file__).resolve().parents) >= 5 else SUB_DIR
+sys.path.insert(0, str(SUB_DIR))
 sys.path.insert(0, str(REPO_ROOT))
 
 from photometry_app.core.barycentric_time import gaia_tcb_to_bjd_tdb, hjd_utc_to_bjd_tdb
@@ -194,35 +196,35 @@ def make_fig1(res: dict) -> None:
     plt.close(fig)
 
 
-def make_fig2(res: dict) -> None:
-    """Fig 2: Multi-observatory quasi-periodic 2O modulation, ZTF phi(f2) vs A2/A1 quadrature, and TESS modes."""
+def make_fig2(res: dict, aud: dict) -> None:
+    """Fig 2: Multi-observatory non-monotonic 2O modulation, ZTF phi(f2) vs A2/A1, and TESS modes."""
     fig = plt.figure(figsize=(10.8, 6.4))
     gs = gridspec.GridSpec(2, 2, height_ratios=[1.2, 1.0], hspace=0.35, wspace=0.28)
 
     mod_df = pd.read_csv(DATA_DIR / "table_a2_mode_modulation.csv")
     cfit = res["mode_modulation"]["cyclic_modulation_fit"]
     cross = res["mode_modulation"]["cross_instrument_ztf_vs_tess"]
-    sub_z = res["mode_modulation"]["ztf_subseasonal_2019_2021"]
+    c9_12 = aud["c9_nonperiodic_vs_periodic_mod"]["non_reused_12_epochs_replaced"]
+    c11 = aud["c7_c8_c11_overtones_and_phase"]["c11_nested_phase_models"]
 
-    # Panel (a): 2013.5-2027.8 A(f2)/A(f1) quasi-periodic evolution across 4 independent observatories
+    # Panel (a): 2013.5-2027.8 A(f2)/A(f1) non-monotonic evolution across 4 independent observatories
     ax = fig.add_subplot(gs[0, :])
     t_grid = np.linspace(2013.5, 2027.8, 600)
     pm = cfit["best_P_mod_yr_10ep_raw"]
     bm = cfit["beta_10ep_raw"]
     y_sin = bm[0] + bm[1] * np.cos(2 * math.pi * t_grid / pm) + bm[2] * np.sin(2 * math.pi * t_grid / pm)
 
-    # Also build quasi-periodic forecast envelope across P = 3.45 - 4.45 yr anchored to the 2022.86 peak & 2024.85 trough!
+    # Tentative rebound envelope across P = 3.5 - 4.5 yr anchored to the 2024.85 trough
     t_fc = np.linspace(2024.85, 2027.8, 200)
     fc_curves = []
     for p_try in np.linspace(3.45, 4.45, 21):
-        # Sinusoid anchored to trough at 2024.85 (A=0.118) and peak amplitude 0.241 -> mean=0.180, amp=0.062
         fc_curves.append(0.180 - 0.062 * np.cos(2.0 * math.pi * (t_fc - 2024.85) / p_try))
     fc_arr = np.array(fc_curves)
     ax.axvspan(2025.8, 2027.8, color="#FEF3C7", alpha=0.40, label="2026–2027 Monitoring Window")
     ax.fill_between(t_fc, np.min(fc_arr, axis=0), np.max(fc_arr, axis=0), color="#64748B", alpha=0.18,
-                    label=r"Quasi-Periodic Rebound Range ($P_{\mathrm{mod}}\sim 3.5$–$4.5\;\mathrm{yr}$)")
+                    label=r"Tentative Rebound Range ($\sim 3.5$–$4.5\;\mathrm{yr}$; $p_{\mathrm{GP}}=0.26$)")
     ax.plot(t_grid, y_sin, "-", lw=1.8, color="#1E3A5F", alpha=0.88,
-            label=rf"Reference Sinusoid ($P={pm:.2f}\;\mathrm{{yr}}$, $\chi^2/\mathrm{{dof}}={cfit['raw_10ep_chi2_sinusoid']:.1f}/6$)")
+            label=rf"Ref. Sinusoid ($P={pm:.2f}\;\mathrm{{yr}}$, $\Delta\mathrm{{BIC}}_{{\mathrm{{M3/2}}}}=+{c9_12['delta_bic_sin_long_vs_M32']:.1f}$)")
     ax.axhline(cfit["mean_ratio_10ep_raw"], color="#94A3B8", ls=":", lw=1.0)
 
     styles = {
@@ -272,11 +274,11 @@ def make_fig2(res: dict) -> None:
     ax.set_ylim(-0.03, 0.415)
     ax.set_xlabel("Observation Year (BJD$_{\\mathrm{TDB}}$)")
     ax.set_ylabel(r"Mode Amplitude Ratio $A(f_2)\,/\,A(f_1)$")
-    ax.set_title(r"(a) Multi-Observatory Quasi-Periodic 2O/1O Modulation (CCD $\cdot$ Gaia DR3 $\cdot$ ZTF $g$ $\cdot$ Raw TESS)")
-    ax.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.95, fontsize=6.9)
+    ax.set_title(r"(a) Multi-Observatory Non-Monotonic 2O/1O Modulation (CCD $\cdot$ Gaia DR3 $\cdot$ ZTF $g$ $\cdot$ Raw TESS)")
+    ax.legend(loc="upper left", ncol=2, frameon=True, framealpha=0.95, fontsize=6.7)
     ax.grid(alpha=0.25, ls=":")
 
-    # Panel (b): Coherent ZTF phi(f2) phase wave (left axis) paired with contemporaneous ZTF A(f2)/A(f1) (right axis)!
+    # Panel (b): Non-linear ZTF phi(f2) variation (left axis) paired with contemporaneous ZTF A(f2)/A(f1) (right axis)
     ax2 = fig.add_subplot(gs[1, 0])
     zseas = res["mode_modulation"]["ztf_seasons"]
     zy = np.array([z["mid_yr"] for z in zseas if z["n_pts"] >= 40])
@@ -286,7 +288,7 @@ def make_fig2(res: dict) -> None:
     zrat_e = np.array([z["A2_over_A1_err"] for z in zseas if z["n_pts"] >= 40])
 
     ax2.errorbar(zy, zp2, yerr=zp2_e, fmt="o-", color="#6A3D9A", lw=1.6, ms=5.5, capsize=2.5,
-                 label=r"2O Phase $\phi(f_2)$ ($\chi^2/\mathrm{dof}=25.9/6$)")
+                 label=rf"2O Phase $\phi(f_2)$ (const. $\chi^2/\mathrm{{dof}}={c11['P0_fixed_f2']['chi2']:.1f}/6$)")
     ax2.set_xlabel("Year (BJD$_{\\mathrm{TDB}}$)")
     ax2.set_ylabel(r"2O Phase $\phi(f_2)$ (rad)", color="#6A3D9A")
     ax2.tick_params(axis="y", labelcolor="#6A3D9A")
@@ -300,12 +302,12 @@ def make_fig2(res: dict) -> None:
     ax2b.set_ylabel(r"ZTF $g$ Ratio $A(f_2)\,/\,A(f_1)$", color="#009E73")
     ax2b.tick_params(axis="y", labelcolor="#009E73")
     ax2b.set_ylim(0.05, 0.37)
-    ax2.set_title(r"(b) Coherent 2O Phase Wave vs. Amplitude Cycle (ZTF $g$)")
+    ax2.set_title(r"(b) Non-Linear 2O Phase Variation vs. Amplitude Ratio (ZTF $g$)")
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2b.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, loc="upper right", frameon=True, framealpha=0.95, fontsize=6.7)
-    ax2.text(0.03, 0.05, r"$A(f_1)$ constant ($\chi^2/\mathrm{dof}=1.14/6$, $p=0.98$)",
-             transform=ax2.transAxes, fontsize=6.7, color="#475569",
+    ax2.legend(h1 + h2, l1 + l2, loc="upper right", frameon=True, framealpha=0.95, fontsize=6.5)
+    ax2.text(0.03, 0.05, r"$A(f_1)$ const. ($p=0.98$); free-$\dot{P}_2$ quad. rej. ($p=0.007$)",
+             transform=ax2.transAxes, fontsize=6.4, color="#475569",
              bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#CBD5E1", alpha=0.9))
 
     # Panel (c): Raw-TESS 9-px Mode & Combination-Frequency Amplitudes across S18/S58/S85
@@ -331,10 +333,10 @@ def make_fig2(res: dict) -> None:
     plt.close(fig)
 
 
-def make_fig3(res: dict) -> None:
-    """Fig 3: Quad+GP O-C with residual panel, cycle-free Rayleigh 5-era P1(t), and mode-invariant crossing tracks."""
-    fig = plt.figure(figsize=(11.6, 4.35))
-    outer = gridspec.GridSpec(1, 3, width_ratios=[1.28, 1.05, 1.07], wspace=0.33)
+def make_fig3(res: dict, aud: dict) -> None:
+    """Fig 3: Quad+GP & Quad+Jump+GP O-C, REML non-overlapping 5-era P1(t), and independent crossing tracks."""
+    fig = plt.figure(figsize=(11.8, 4.45))
+    outer = gridspec.GridSpec(1, 3, width_ratios=[1.30, 1.05, 1.07], wspace=0.33)
     gs_a = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=outer[0], height_ratios=[2.3, 1.0], hspace=0.06)
 
     df = pd.read_csv(DATA_DIR / "table_a1_timings.csv")
@@ -346,12 +348,23 @@ def make_fig3(res: dict) -> None:
     uk_g = np.array(uk["uk_mean_hr"], dtype=float)
     uk_se = np.array(uk["uk_se_hr"], dtype=float)
 
-    # Panel (a) top: 67.7-yr O-C with true Quad+GP deterministic mean, GP conditional mean & 1-sigma band
+    # Compute exact Quad+Jump+GP deterministic mean curve on yr_g
+    qj = aud["c1_predictive_and_combined"]["full_sample_models"]["quad_plus_jump_matern32"]
+    t_g_bjd = BJD_J2000 + (yr_g - 2000.0) * DAYS_PER_YR
+    E_g = (t_g_bjd - T0_REF) / P_REF
+    u_g = (E_g - qj["e_c"]) / qj["sc_e"]
+    h_g = np.maximum(0.0, t_g_bjd - qj["t_jump_bjd"]) / (DAYS_PER_YR * 10.0)
+    bqj = qj["beta"]
+    qj_det_hr = (bqj[0] + bqj[1] * u_g + bqj[2] * (u_g ** 2) + bqj[3] * h_g) * 24.0
+
+    # Panel (a) top: 67.7-yr O-C with Quad+GP, Quad+Jump+GP, and GP conditional mean +/- 1sigma
     ax = fig.add_subplot(gs_a[0])
-    ax.fill_between(yr_g, uk_g - uk_se, uk_g + uk_se, color="#0072B2", alpha=0.18, label=r"GP conditional $\pm 1\sigma$")
-    ax.plot(yr_g, uk_g, "--", lw=1.25, color="#0072B2", alpha=0.85, label="GP conditional mean")
-    ax.plot(yr_g, det_g, "-", lw=1.9, color="#1E3A5F",
-            label=rf"Quad+GP mean ($+{pq['dpdt_s_yr']:.3f}\pm{pq['dpdt_err_s_yr']:.3f}\;\mathrm{{s\,yr^{{-1}}}}$)")
+    ax.fill_between(yr_g, uk_g - uk_se, uk_g + uk_se, color="#0072B2", alpha=0.18, label=r"Quad+GP cond. $\pm 1\sigma$")
+    ax.plot(yr_g, uk_g, "--", lw=1.15, color="#0072B2", alpha=0.85, label="Quad+GP cond. mean")
+    ax.plot(yr_g, det_g, "-", lw=1.8, color="#1E3A5F",
+            label=rf"Quad+GP ($+{pq['dpdt_s_yr']:.3f}\;\mathrm{{s\,yr^{{-1}}}}$)")
+    ax.plot(yr_g, qj_det_hr, "-.", lw=1.6, color="#DC2626", alpha=0.92,
+            label=rf"Quad+Jump+GP ($+{qj['dpdt_s_yr']:.3f}$, $+{qj['delta_P_s']:.1f}\,\mathrm{{s}}$)")
 
     src_styles = {
         "BAV": ("o", "#475569", 3.6, "BAVD R14 (42)"),
@@ -368,14 +381,14 @@ def make_fig3(res: dict) -> None:
             markeredgecolor="white", markeredgewidth=0.3, label=lab, zorder=5 if src != "BAV" else 3,
         )
     ax.set_xlim(1955, 2029)
-    ax.set_ylim(-11.5, 29.5)
+    ax.set_ylim(-11.5, 31.0)
     ax.set_ylabel("O − C (hr)")
     ax.tick_params(labelbottom=False)
-    ax.set_title(rf"(a) 67.7-yr O−C ($\Delta\mathrm{{BIC}}_{{\mathrm{{Quad|GP}}}}=+{pq['delta_bic_over_lin_gp']:.1f}$)")
-    ax.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.94, fontsize=6.0, columnspacing=0.8, handlelength=1.5)
+    ax.set_title(r"(a) 67.7-yr O−C ($\Delta\mathrm{BIC}=+16.8$ / $+21.3$)")
+    ax.legend(loc="upper center", ncol=2, frameon=True, framealpha=0.94, fontsize=5.75, columnspacing=0.7, handlelength=1.45)
     ax.grid(alpha=0.25, ls=":")
 
-    # Panel (a) bottom: Correlated red-noise residuals (O-C minus Quad+GP deterministic mean)
+    # Panel (a) bottom: Correlated red-noise residuals relative to Quad+GP mean (and Quad+Jump+GP curve)
     ax_res = fig.add_subplot(gs_a[1], sharex=ax)
     cq_raw = pq["poly_coeffs_raw_E"]
     E_obs = df["epoch_E"].to_numpy(float)
@@ -383,7 +396,8 @@ def make_fig3(res: dict) -> None:
     res_obs_hr = df["oc_hours"].to_numpy(float) - det_obs_hr
     ax_res.axhline(0.0, color="#1E3A5F", lw=0.9, ls="-")
     ax_res.fill_between(yr_g, (uk_g - det_g) - uk_se, (uk_g - det_g) + uk_se, color="#0072B2", alpha=0.18)
-    ax_res.plot(yr_g, uk_g - det_g, "--", lw=1.15, color="#0072B2")
+    ax_res.plot(yr_g, uk_g - det_g, "--", lw=1.1, color="#0072B2")
+    ax_res.plot(yr_g, qj_det_hr - det_g, "-.", lw=1.35, color="#DC2626", alpha=0.9)
     for src, (mk, col, ms, _) in src_styles.items():
         m_s = (df["source"] == src).to_numpy()
         ax_res.errorbar(
@@ -396,50 +410,64 @@ def make_fig3(res: dict) -> None:
     ax_res.set_ylabel("Resid. (hr)")
     ax_res.grid(alpha=0.25, ls=":")
 
-    # Panel (b): Truly cycle-count-free Rayleigh 5-era direct period evolution with TRUE intercepts & midpoints!
+    # Panel (b): Cycle-free 5-era interval periods at effective epochs with non-overlapping ZTF & REML wandering fit!
     ax2 = fig.add_subplot(outer[1])
     c5 = oc["cycle_free_5era"]
     eras = c5["eras"]
+    c234 = aud["c2_c3_c4_rayleigh_direct_period"]
+    reml5 = c234["c3_direct_period_recalibrated"]["nonoverlap_teff_5era_reml"]
+    zn = c234["c3_direct_period_recalibrated"]["ztf_nonoverlap_2018_2022_5"]
+    sh_cov = c234["c3_direct_period_recalibrated"]["shared_data_mc_covariance"]
     p0_era1 = eras[0]["P1_d"]
-    ey = np.array([e["mid_yr"] for e in eras], dtype=float)
-    ep_s = (np.array([e["P1_d"] for e in eras], dtype=float) - p0_era1) * 86400.0
-    ep_err_s = np.array([e["P1_err_d"] for e in eras], dtype=float) * 86400.0
+
+    ey = np.array([
+        c234["c2_effective_epochs"]["era1_smooth_quad_gp"]["t_eff_yr"],
+        c234["c2_effective_epochs"]["era2_smooth_quad_gp"]["t_eff_yr"],
+        eras[2]["mid_yr"],
+        zn["mid_yr"],
+        eras[4]["mid_yr"],
+    ], dtype=float)
+    ep_s = (np.array([eras[0]["P1_d"], eras[1]["P1_d"], eras[2]["P1_d"], zn["P1_d"], eras[4]["P1_d"]], dtype=float) - p0_era1) * 86400.0
+    ep_err_s = np.array([eras[0]["P1_err_d"], eras[1]["P1_err_d"], eras[2]["P1_err_d"], max(zn["P1_err_d"], 1e-6), eras[4]["P1_err_d"]], dtype=float) * 86400.0
+    sw_s = float(reml5["reml_sigma_wander_s"])
+
     era_cols = ["#475569", "#334155", "#E69F00", "#6A3D9A", "#009E73"]
-    era_labs = ["BAVD 1958–86\n(Rayleigh)", "BAVD 1988–11\n(Rayleigh)", "Gaia DR3 G", "ZTF g", "Raw TESS\nS58+S85"]
-    offsets_b = [(9, -6), (-50, 8), (-16, -18), (-10, -18), (-66, -1)]
-    for i in range(len(eras)):
-        ax2.errorbar(ey[i], ep_s[i], yerr=ep_err_s[i], fmt="o", color=era_cols[i], ms=6.2, capsize=2.4,
+    era_labs = ["BAVD 1958–86\n(Rayleigh)", "BAVD 1988–11\n(Rayleigh)", "Gaia DR3 G", "ZTF g\n(2018–22.5)", "Raw TESS\nS58+S85"]
+    offsets_b = [(9, -7), (-52, 12), (-44, -36), (-12, -36), (-66, 10)]
+    for i in range(len(ey)):
+        # Show formal error + REML wandering dispersion lightly
+        ax2.errorbar(ey[i], ep_s[i], yerr=math.hypot(ep_err_s[i], sw_s), fmt="none", ecolor=era_cols[i], elinewidth=0.9, capsize=2.0, alpha=0.45, zorder=4)
+        ax2.errorbar(ey[i], ep_s[i], yerr=ep_err_s[i], fmt="o", color=era_cols[i], ms=6.0, capsize=2.3,
                      markeredgecolor="white", markeredgewidth=0.5, zorder=5)
         ox, oy = offsets_b[i]
-        ax2.annotate(era_labs[i], (ey[i], ep_s[i]), xytext=(ox, oy), textcoords="offset points", fontsize=6.6, color=era_cols[i])
+        arr = dict(arrowstyle="->", color=era_cols[i], lw=0.7) if i in (2, 3, 4) else None
+        ax2.annotate(era_labs[i], (ey[i], ep_s[i]), xytext=(ox, oy), textcoords="offset points", fontsize=6.4, color=era_cols[i], arrowprops=arr)
 
     yg2 = np.linspace(1967, 2028, 200)
-    # True weighted 5-era regression line using actual intercept at 2000.0 and actual slope!
-    p5_line_s = (c5["intercept_P_at_2000_d"] - p0_era1) * 86400.0 + c5["dpdt_direct_s_yr"] * (yg2 - 2000.0)
-    # True analytic Quad+GP O-C instantaneous period P_OC(t) using actual intercept & slope!
+    p5_line_s = (reml5["reml_intercept_P_at_2000_d"] - p0_era1) * 86400.0 + reml5["reml_dpdt_s_yr"] * (yg2 - 2000.0)
     poc_line_s = (c5["oc_P_at_2000_d"] - p0_era1) * 86400.0 + pq["dpdt_s_yr"] * (yg2 - 2000.0)
 
+    ax2.fill_between(yg2, p5_line_s - sw_s, p5_line_s + sw_s, color="#B91C1C", alpha=0.11,
+                     label=rf"REML $\pm\sigma_{{\mathrm{{wander}}}}$ ($\pm{sw_s:.2f}\,\mathrm{{s}}$)")
     ax2.plot(yg2, p5_line_s, "-", lw=1.8, color="#B91C1C",
-             label=rf"5-era direct: $+{c5['dpdt_direct_s_yr']:.3f}\pm{c5['dpdt_direct_err_s_yr']:.3f}\;\mathrm{{s\,yr^{{-1}}}}$")
-    ax2.plot(yg2, poc_line_s, "--", lw=1.5, color="#1E3A5F",
-             label=rf"Quad+GP O−C: $+{pq['dpdt_s_yr']:.3f}\;\mathrm{{s\,yr^{{-1}}}}$ ({c5['agreement_with_quad_gp_sigma']:.2f}$\sigma$)")
-    ax2.set_xlim(1967, 2028.5)
-    ax2.set_ylim(-3.8, 24.5)
-    ax2.set_xlabel("Era Baseline Midpoint (Year)")
-    ax2.set_ylabel(r"$\Delta P_1(t)$ relative to 1972.5 (s)")
-    ax2.set_title("(b) Cycle-Free 5-Era Period Growth")
-    ax2.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=6.7)
+             label=rf"5-era REML: $+{reml5['reml_dpdt_s_yr']:.3f}\pm{reml5['reml_err_s_yr']:.3f}\;\mathrm{{s\,yr^{{-1}}}}$")
+    ax2.plot(yg2, poc_line_s, "--", lw=1.45, color="#1E3A5F",
+             label=rf"Quad+GP O−C: $+{pq['dpdt_s_yr']:.3f}$ ({sh_cov['calibrated_diff_sigma']:.2f}$\sigma$ cal.)")
+    ax2.set_xlim(1967, 2030.5)
+    ax2.set_ylim(-4.2, 24.8)
+    ax2.set_xlabel("Effective Era Epoch (Year)")
+    ax2.set_ylabel(r"$\Delta P_1(t)$ relative to 1972.9 (s)")
+    ax2.set_title("(b) Cycle-Free 5-Era Trend (REML)")
+    ax2.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=6.35)
     ax2.grid(alpha=0.25, ls=":")
 
-    # Panel (c): Mode-invariant fractional rate log10(dP/P [yr^-1]) vs log10(P_F [d]) with EXACT published tracks!
+    # Panel (c): Mode-invariant fractional rate log10(dP/P [yr^-1]) vs log10(P_F [d]) with BOTH timing models!
     ax3 = fig.add_subplot(outer[2])
     pe = res["gaia_and_evolution"]["physical_evolution"]
     tracks = pe["anderson16_tracks"]
 
-    # Exact Fadeyev (2014, Eq. 6) bands converted to mode-invariant log10(dP/P [yr^-1])
-    # log10(dP/P [yr^-1]) = log10(|dPi/dt|) + log10(365.25) - log10(P_F)
-    lp_fad = np.linspace(0.18, 1.35, 100)  # Fadeyev's valid P >= 1.5 d range
-    lp_ext = np.linspace(-0.08, 0.18, 30)  # dashed extrapolation down to P_F = 1.22 d
+    lp_fad = np.linspace(0.18, 1.35, 100)
+    lp_ext = np.linspace(-0.08, 0.18, 30)
     log_dy = math.log10(DAYS_PER_YR)
     f1_y = -7.57 + log_dy + 1.15 * lp_fad
     f3_y = -9.92 + log_dy + 1.79 * lp_fad
@@ -450,8 +478,6 @@ def make_fig3(res: dict) -> None:
     ax3.plot(lp_fad, f3_y, "--", color="#2563EB", lw=1.1, alpha=0.8)
     ax3.plot(lp_ext, -9.92 + log_dy + 1.79 * lp_ext, ":", color="#2563EB", lw=1.0, alpha=0.7)
 
-    # Exact Anderson et al. (2016) model points from Tables A.1, A.2, A.5, A.6
-    # Z=0.006 1O 1st crossing (omega = 0.0, 0.5, 0.9) — direct outer-disk match!
     for om, mk_a, col_a, lab_a in [
         (0.0, "o", "#D97706", r"Anderson+16 $Z{=}0.006$ 1O 1st ($\omega{=}0,0.5$)"),
         (0.5, "o", "#B45309", None),
@@ -460,33 +486,35 @@ def make_fig3(res: dict) -> None:
         ax3.plot([p["log10_P_F"] for p in pts], [p["log10_dp_over_p_yr"] for p in pts],
                  marker=mk_a, ls="-" if om == 0.5 else "--", ms=3.8, lw=1.25, color=col_a, label=lab_a, zorder=4)
 
-    # 3rd-crossing models across Z=0.014, 0.006, 0.002 (F & 1O)
     pts_3rd = [t for t in tracks if t["crossing"] == 3]
     ax3.scatter([p["log10_P_F"] for p in pts_3rd], [p["log10_dp_over_p_yr"] for p in pts_3rd],
                 marker="s", s=22, color="#1D4ED8", edgecolor="white", lw=0.4,
                 label=r"Anderson+16 3rd crossing ($Z{=}0.002$–$0.014$)", zorder=4)
 
-    # V470 Cas with exact Quad+GP vertical error bar!
+    # V470 Cas under BOTH Quad+GP AND Quad+Jump+GP timing models!
     lp_v = pe["log10_P_F_fc97"]
-    ldpp_v = pe["obs_log10_dp_over_p_yr"]
-    ldpp_e = pe["obs_log10_dp_over_p_err"]
+    ldpp_v, ldpp_e = aud["c10_independent_crossings"]["timing_scenarios_log10_dpp"]["quad_matern32_full"]
+    ldpp_qj, ldpp_qje = aud["c10_independent_crossings"]["timing_scenarios_log10_dpp"]["quad_plus_jump_gp"]
     ax3.errorbar([lp_v], [ldpp_v], yerr=[ldpp_e], fmt="*", ms=12.5, color="#B91C1C",
                  markeredgecolor="black", markeredgewidth=0.6, capsize=2.5,
-                 label=r"V470 Cas ($\log A(\mathrm{Li})=3.29$)", zorder=6)
+                 label=r"V470 Cas Quad+GP ($+0.311\;\mathrm{s\,yr^{-1}}$)", zorder=6)
+    ax3.errorbar([lp_v + 0.035], [ldpp_qj], yerr=[ldpp_qje], fmt="D", ms=5.8, color="#DC2626",
+                 mfc="#FDE047", markeredgecolor="black", markeredgewidth=0.7, capsize=2.3,
+                 label=r"V470 Cas Quad+Jump+GP ($+0.176$)", zorder=6)
     ax3.annotate(
-        f"V470 Cas\n($\\dot{{P}}/P = 4.12\\times 10^{{-6}}\\,\\mathrm{{yr}}^{{-1}}$;\n$\\dot{{P}}_F = +0.43\\;\\mathrm{{s\\,yr^{{-1}}}}$)",
-        (lp_v, ldpp_v), xytext=(64, -90), textcoords="offset points",
-        fontsize=6.4, color="#991B1B", fontweight="bold",
+        "V470 Cas\n(Both secular models\n1.1–1.8 dex above 3rd)",
+        (lp_v + 0.02, 0.5 * (ldpp_v + ldpp_qj)), xytext=(52, -78), textcoords="offset points",
+        fontsize=6.2, color="#991B1B", fontweight="bold",
         bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#FCA5A5", alpha=0.95),
         arrowprops=dict(arrowstyle="->", color="#991B1B", lw=0.95),
     )
 
     ax3.set_xlim(-0.22, 1.32)
-    ax3.set_ylim(-7.7, -2.2)
+    ax3.set_ylim(-7.7, -2.0)
     ax3.set_xlabel(r"$\log_{10}(P_F\,/\,\mathrm{d})$  (Fundamentalized)")
     ax3.set_ylabel(r"Mode-Invariant $\log_{10}(\dot{P}\,/\,P\;[\mathrm{yr^{-1}}])$")
     ax3.set_title("(c) First- vs. Third-Crossing Tracks")
-    ax3.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=6.1)
+    ax3.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=5.85)
     ax3.grid(alpha=0.25, ls=":")
 
     for ext in ("pdf", "png"):
@@ -595,9 +623,10 @@ def make_fig4(res: dict) -> None:
 
 def main() -> None:
     res = json.loads((DATA_DIR / "v470_cas_publication_results.json").read_text(encoding="utf-8"))
+    aud = json.loads((DATA_DIR / "valency_v2_audit.json").read_text(encoding="utf-8"))
     make_fig1(res)
-    make_fig2(res)
-    make_fig3(res)
+    make_fig2(res, aud)
+    make_fig3(res, aud)
     make_fig4(res)
     print("Generated 4 publication-grade 300-DPI figures (PDF + PNG) in", FIG_DIR)
 
