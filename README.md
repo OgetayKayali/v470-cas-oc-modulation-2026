@@ -3,8 +3,8 @@
 **Author:** Ogetay Kayali  
 **Affiliation:** Michigan Technological University, Physics Department  
 **ORCID:** `0000-0001-5462-7106`  
-**Target Journal:** *Astronomy & Astrophysics Letters* (*A&A Letters*)  
-**Repository Status:** Private (available to journal referees upon request; will be made public upon manuscript acceptance)
+**Target Venue:** Valency Hub (`valency.io`) & *Astronomy & Astrophysics Letters*  
+**Repository Status:** Public (reproducible code, self-contained raw archival inputs, machine-readable tables, and 300-DPI figures)
 
 ---
 
