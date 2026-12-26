@@ -31,8 +31,8 @@ This repository archives the complete self-contained raw archival inputs, machin
 - `data/table_a2_mode_modulation.csv` — Multi-observatory 1O/2O amplitude ratio `A(f2)/A(f1)` and `φ(f2)` time series (1999–2025.8).
 - `data/tess_raw_s18.csv`, `data/tess_raw_s58.csv`, `data/tess_raw_s85.csv` — Custom 9-pixel raw TESScut FFI aperture light curves (`BJD_TDB`, relative mag).
 - `data/v470_cas_publication_results.json` — Complete primary analysis numerical ledger.
-- `data/valency_v2_audit.json` — Complete Valency v0.2.0 revision audit ledger covering all 12 quantitative tests (C1–C12).
-- `code/` — Reproducible fetch, primary analysis (`v470_cas_publication_analysis.py`), Valency revision audit (`valency_v2_audit.py`), and plotting (`make_v470_cas_figures.py`) scripts.
+- `data/valency_v2_audit.json` & `data/valency_v3_audit.json` — Complete Valency v0.2.0 and v0.3.0 revision audit ledgers covering all 24 quantitative tests across Rounds 1 and 2.
+- `code/` — Reproducible fetch, primary analysis (`v470_cas_publication_analysis.py`), Valency revision audits (`valency_v2_audit.py`, `valency_v3_audit.py`), and plotting (`make_v470_cas_figures.py`) scripts.
 - `photometry_app/core/` — Self-contained CAst O–C Engine core timing, barycentric-conversion, and GP-vetting modules.
 - `figures/` — All four 300-DPI publication figures (`fig1`–`fig4`, PDF & PNG).
 
@@ -42,6 +42,7 @@ This repository archives the complete self-contained raw archival inputs, machin
 pip install -r requirements.txt
 python code/fetch_v470_cas_paper1.py          # optional: re-downloads raw 11x11 TESScut FITS cubes from MAST
 python code/v470_cas_publication_analysis.py  # regenerates primary JSON metrics and Tables A1 & 2
-python code/valency_v2_audit.py               # regenerates all 12 Valency v0.2.0 audit metrics (C1-C12)
+python code/valency_v2_audit.py               # regenerates Round 1 Valency audit metrics (C1-C12)
+python code/valency_v3_audit.py               # regenerates Round 2 Valency audit metrics (C1-C12)
 python code/make_v470_cas_figures.py          # regenerates Figures 1-4 (PDF + PNG, 300 DPI)
 ```
